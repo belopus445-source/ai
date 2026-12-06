@@ -475,7 +475,7 @@ window.DatasetGen = (() => {
   }
   const fill2 = (tpl, x) => tpl.replace('{t}', x);
 
-  function promptOf(d) { return d.instruction || d.question || (d.messages ? d.messages[0].content : '') || d.transcript || ''; }
+  function promptOf(d) { return d.instruction || d.question || (d.messages ? d.messages[0].content : '') || d.transcript || (d.text ? ' corpus: ' + (d.source || 'text') : ''); }
   function responseOf(d) {
     if (d.output) return d.output;
     if (d.answer) return d.answer;
@@ -508,5 +508,37 @@ window.DatasetGen = (() => {
     const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  return { generate, toFormat, download };
+  // ---------- настоящие датасеты из интернета (зеркало в /data, фолбэк — оригинал) ----------
+  const REAL = {
+    alpaca: {
+      title: 'Stanford Alpaca — 52 002 инструкции (EN)', file: '/data/alpaca_en.json',
+      raw: 'https://raw.githubusercontent.com/tatsu-lab/stanford_alpaca/main/alpaca_data.json',
+      repo: 'https://github.com/tatsu-lab/stanford_alpaca', license: 'CC BY-NC 4.0',
+      parse: t => JSON.parse(t).map((r, k) => ({ id: 'alpaca-' + pad(k), lang: 'en', source: 'stanford_alpaca', instruction: r.input ? r.instruction + ' Контекст: ' + r.input : r.instruction, input: r.input, output: r.output }))
+    },
+    gsm8k: {
+      title: 'GSM8K train — 7 473 задачи с пошаговыми решениями (EN)', file: '/data/gsm8k_train.jsonl',
+      raw: 'https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/train.jsonl',
+      repo: 'https://github.com/openai/grade-school-math', license: 'MIT',
+      parse: t => t.trim().split('\n').map((ln, k) => { const r = JSON.parse(ln); const [th, ans] = r.answer.split('####'); return { id: 'gsm8k-' + pad(k), lang: 'en', source: 'gsm8k', question: r.question, thought: th.trim(), answer: ans.trim() }; })
+    },
+    lawru: {
+      title: 'Корпус решений судов РФ — 400 фрагментов (RU, формальный текст)', file: '/data/ru_law_corpus.jsonl',
+      raw: null, repo: 'https://github.com/lawful-good-project/law-ru-dataset', license: 'см. репозиторий источника',
+      parse: t => t.trim().split('\n').map(ln => JSON.parse(ln))
+    }
+  };
+  const realCache = {};
+  async function loadReal(id) {
+    if (realCache[id]) return realCache[id];
+    const m = REAL[id]; if (!m) throw new Error('unknown real source');
+    let txt = null;
+    try { const r = await fetch(m.file); if (r.ok) txt = await r.text(); } catch {}
+    if (txt === null && m.raw) { const r = await fetch(m.raw); if (r.ok) txt = await r.text(); }
+    if (txt === null) throw new Error('offline');
+    realCache[id] = m.parse(txt);
+    return realCache[id];
+  }
+  const realInfo = id => REAL[id] || null;
+  return { generate, toFormat, download, loadReal, realInfo, REAL };
 })();

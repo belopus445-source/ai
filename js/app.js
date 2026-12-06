@@ -110,15 +110,47 @@ $('evalBtn').onclick=()=>{
 
 // --- Датапаки ---
 $('dsSize').addEventListener('input',()=>$('dsSizeVal').textContent=$('dsSize').value);
-function currentConfig(){return{arch:$('modelArch').value,params:+$('params').value,context:$('context').value,epochs:+$('epochs').value,lr:+$('lr').value,batch:+$('batch').value,lora:+$('lora').value,caps:Object.keys(state.caps).filter(k=>state.caps[k]),dataset:{type:$('dsType').value,size:+$('dsSize').value,format:$('dsFormat').value,lang:$('dsLang').value,topic:$('dsTopic').value}}}
-function genData(){return DatasetGen.generate($('dsType').value,$('dsTopic').value,$('dsLang').value,+$('dsSize').value)}
+let realRows=null, realId='synth', realLoading=false;
+function realMetaLine(){
+  if(realId==='synth')return 'Синтетика v2: уникальные комбинаторные примеры, работает офлайн.';
+  const m=DatasetGen.realInfo(realId);
+  const n=realRows?realRows.length.toLocaleString('ru-RU'):'…';
+  return 'РЕАЛЬНЫЕ ДАННЫЕ: '+m.title+' · строк: '+n+' · лицензия: '+m.license+' · <a href="'+m.repo+'" target="_blank">источник</a>';
+}
+$('dsSource').addEventListener('change',async()=>{
+  realId=$('dsSource').value;
+  if(realId==='synth'){realRows=null;$('dsRealInfo').innerHTML=realMetaLine();return}
+  realLoading=true;$('dsRealInfo').innerHTML='⏳ Загружаю настоящий датасет…';
+  try{
+    realRows=await DatasetGen.loadReal(realId);
+    $('dsRealInfo').innerHTML=realMetaLine();
+    toast('✅ Настоящий датасет загружен: '+realRows.length.toLocaleString('ru-RU')+' строк');
+    log('🌐 Загружен реальный датасет: '+realId+' ('+realRows.length+' строк)');
+  }catch(e){
+    realRows=null;
+    $('dsRealInfo').innerHTML='⚠️ Не загрузилось: нет ни зеркала /data, ни интернета. '+realMetaLine();
+    toast('Датасет не загрузился (офлайн?)');
+  }
+  realLoading=false;
+});
+$('dsRealInfo').innerHTML=realMetaLine();
+function currentConfig(){return{arch:$('modelArch').value,params:+$('params').value,context:$('context').value,epochs:+$('epochs').value,lr:+$('lr').value,batch:+$('batch').value,lora:+$('lora').value,caps:Object.keys(state.caps).filter(k=>state.caps[k]),dataset:{source:realId,type:$('dsType').value,size:+$('dsSize').value,format:$('dsFormat').value,lang:$('dsLang').value,topic:$('dsTopic').value,realRows:realRows?realRows.length:0}}}
+function genData(){
+  if(realId!=='synth'){
+    if(!realRows)throw new Error('real-not-loaded');
+    return realRows.slice(0,+$('dsSize').value);
+  }
+  return DatasetGen.generate($('dsType').value,$('dsTopic').value,$('dsLang').value,+$('dsSize').value);
+}
 $('downloadDsBtn').onclick=()=>{
-  const data=genData(); const fmt=$('dsFormat').value; const ext=fmt==='jsonl'?'jsonl':fmt;
-  DatasetGen.download(`datapack_${$('dsType').value}.${ext}`,DatasetGen.toFormat(data,fmt,$('dsIncludeMeta').checked),fmt==='json'?'application/json':'text/plain');
+  let data; try{data=genData()}catch(e){toast('⏳ Настоящий датасет ещё загружается — секунду');return}
+  const fmt=$('dsFormat').value; const ext=fmt==='jsonl'?'jsonl':fmt;
+  const nameBase=realId!=='synth'?('datapack_REAL_'+realId):('datapack_'+$('dsType').value);
+  DatasetGen.download(nameBase+'.'+ext,DatasetGen.toFormat(data,fmt,realId==='synth'&&$('dsIncludeMeta').checked),fmt==='json'?'application/json':'text/plain');
   if($('dsIncludeConfig').checked) setTimeout(()=>DatasetGen.download('config.json',JSON.stringify(currentConfig(),null,2),'application/json'),400);
   toast(`⬇️ Датапак скачан: ${data.length} примеров`); log(`📦 Датапак ${$('dsType').value}: ${data.length} примеров (${fmt})`);
 };
-$('previewDsBtn').onclick=()=>{const d=genData().slice(0,50);renderPreview(d);toast('Предпросмотр готов')};
+$('previewDsBtn').onclick=()=>{let d;try{d=genData()}catch(e){toast('⏳ Датасет ещё загружается');return}renderPreview(d.slice(0,50));toast('Предпросмотр готов')};
 function renderPreview(d){
   const q=($('dsSearch').value||'').toLowerCase();
   $('dsPreview').innerHTML=d.filter(x=>JSON.stringify(x).toLowerCase().includes(q)).map((x,i)=>`<div class="preview-item"><b>#${i+1}</b> ${escapeHtml(JSON.stringify(x).slice(0,260))}…</div>`).join('')||'<p class="hint">Ничего не найдено</p>';

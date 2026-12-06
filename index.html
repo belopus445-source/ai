@@ -80,11 +80,19 @@
       <div class="grid-2">
         <div class="card">
           <h3>⬇️ Скачать датапак для текстовой модели</h3>
+          <label>Источник данных</label>
+          <select id="dsSource">
+            <option value="synth">🧪 Синтетика v2 (комбинаторный генератор, офлайн)</option>
+            <option value="alpaca">🌐 РЕАЛЬНЫЙ: Stanford Alpaca — 52 002 инструкции (EN)</option>
+            <option value="gsm8k">🌐 РЕАЛЬНЫЙ: GSM8K — 7 473 задачи с решениями (EN)</option>
+            <option value="lawru">🌐 РЕАЛЬНЫЙ: корпус решений судов РФ — 400 фрагментов (RU)</option>
+          </select>
+          <div id="dsRealInfo" class="hint"></div>
           <label>Тип датапака</label>
           <select id="dsType">
             <option value="text">📝 Текстовая SFT (инструкции → ответы)</option>
             <option value="dialog">💬 Диалоговая (многошаговая)</option>
-            <option value="code">💻 Кодовая (JS / Python / HTML)</option>
+            <option value="code">💻 Кодовая (JavaScript, реализации с оценкой сложности)</option>
             <option value="reasoning">🧩 Рассуждение (цепочки мыслей)</option>
             <option value="vision">👁️ Vision (картинка → описание)</option>
             <option value="audio">🎧 Аудио (транскрипты)</option>
