@@ -1,0 +1,44 @@
+# Официальная сборка NEUROFORGE.exe на настоящей Windows (иконка + версия средствами Bun).
+# Запуск вручную: Actions -> "Build Windows EXE" -> Run workflow
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Build standalone exe (native icon + version info)
+        shell: bash
+        run: |
+          mkdir -p release
+          bun build --compile --minify --target=bun-windows-x64 \
+            --windows-icon=tools/icon.ico \
+            --windows-title="NEUROFORGE - AI Training Lab" \
+            --windows-publisher="NEUROFORGE" \
+            --windows-version=1.0.0.0 \
+            --windows-description="NEUROFORGE AI Training Lab - offline, no Python" \
+            --windows-copyright="MIT License" \
+            --outfile release/NEUROFORGE.exe desktop/launcher.js
+
+      - name: Zip artifact
+        shell: bash
+        run: |
+          cd release
+          powershell Compress-Archive -Path NEUROFORGE.exe -DestinationPath NEUROFORGE-win-x64.zip
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEUROFORGE-win-x64
+          path: |
+            release/NEUROFORGE.exe
+            release/NEUROFORGE-win-x64.zip
+          retention-days: 30
