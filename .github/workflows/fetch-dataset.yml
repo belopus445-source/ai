@@ -1,0 +1,109 @@
+# Универсальная «качалка»: раннер GitHub Actions имеет полный интернет,
+# скачивает файл (любой прямой URL или датасет с HuggingFace), распаковывает
+# (.zst/.gz), сэмплирует до max_rows строк и коммитит результат в data/ этой ветки.
+# Запуск: Actions -> Fetch dataset -> Run workflow (или gh workflow run fetch-dataset.yml -f ...=...)
+name: Fetch dataset
+
+on:
+  workflow_dispatch:
+    inputs:
+      hf:
+        description: 'HuggingFace dataset id (например IlyaGusev/ru_turbo_alpaca)'
+        required: false
+        default: ''
+      hf_file:
+        description: 'Путь файла внутри HF-репозитория (пусто = автопоиск .jsonl/.json)'
+        required: false
+        default: ''
+      url:
+        description: 'Или прямой URL файла на любом хосте'
+        required: false
+        default: ''
+      max_rows:
+        description: 'Сколько строк оставить (0 = все)'
+        required: false
+        default: '15000'
+      out_name:
+        description: 'Имя файла в data/'
+        required: true
+        default: 'dataset.jsonl'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download
+        env:
+          HF: ${{ inputs.hf }}
+          HF_FILE: ${{ inputs.hf_file }}
+          URL: ${{ inputs.url }}
+        run: |
+          mkdir -p /tmp/dl data
+          if [ -n "$URL" ]; then
+            echo "качаю прямой URL: $URL"
+            curl -sL --retry 3 -o /tmp/dl/raw "$URL"
+          else
+            FILE="$HF_FILE"
+            if [ -z "$FILE" ]; then
+              FILE=$(curl -s "https://huggingface.co/api/datasets/$HF/tree/main" \
+                | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);const f=j.map(x=>x.path).filter(p=>/\.(jsonl|json)(\.zst|\.gz)?$/i.test(p)).sort((a,b)=>a.length-b.length)[0];console.log(f||'')})")
+              echo "автовыбор файла: $FILE"
+            fi
+            [ -n "$FILE" ] || { echo "файл не найден"; exit 1; }
+            curl -sL --retry 3 -o /tmp/dl/raw "https://huggingface.co/datasets/$HF/resolve/main/$FILE"
+          fi
+          ls -la /tmp/dl/raw
+          # распаковка по магическим байтам
+          node -e "
+          const fs=require('fs');const b=fs.readFileSync('/tmp/dl/raw');
+          const magic=b.slice(0,4).toString('hex');
+          fs.writeFileSync('/tmp/dl/kind', magic==='28b52ffd'?'zst':(magic.slice(0,2)==='1f8b'?'gz':(b[0]===0x7b||b[0]===0x5b?'raw':'?')));
+          "
+          KIND=$(cat /tmp/dl/kind); echo "формат: $KIND"
+          if [ "$KIND" = zst ]; then zstd -d -f /tmp/dl/raw -o /tmp/dl/out;
+          elif [ "$KIND" = gz ]; then gunzip -c /tmp/dl/raw > /tmp/dl/out;
+          elif [ "$KIND" = raw ]; then cp /tmp/dl/raw /tmp/dl/out;
+          else echo "неизвестный формат"; exit 1; fi
+          ls -la /tmp/dl/out
+
+      - name: Sample and commit
+        env:
+          MAX_ROWS: ${{ inputs.max_rows }}
+          OUT: ${{ inputs.out_name }}
+        run: |
+          node -e "
+          const fs=require('fs');
+          const t=fs.readFileSync('/tmp/dl/out','utf8');
+          let out;
+          const trimmed=t.trim();
+          if(trimmed.startsWith('[')){
+            const arr=JSON.parse(trimmed);
+            const n=+process.env.MAX_ROWS||arr.length;
+            out=arr.slice(0,n).map(r=>JSON.stringify(r)).join('\n');
+            console.log('json array ->', Math.min(n,arr.length), 'строк');
+          } else {
+            const lines=trimmed.split('\n');
+            const n=+process.env.MAX_ROWS||lines.length;
+            out=lines.slice(0,n).join('\n');
+            console.log('jsonl ->', Math.min(n,lines.length), 'строк из', lines.length);
+          }
+          fs.mkdirSync('data',{recursive:true});
+          fs.writeFileSync('data/'+process.env.OUT, out);
+          console.log('записано data/'+process.env.OUT, (fs.statSync('data/'+process.env.OUT).size/1048576).toFixed(2)+'MB');
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/"$OUT"
+          git commit -m "data/$OUT: скачано через Actions (hf=${{ inputs.hf }} url=${{ inputs.url }})" || echo "нечего коммитить"
+          git push origin HEAD
+
+      - name: Summary
+        run: |
+          echo "## Готово" >> $GITHUB_STEP_SUMMARY
+          echo "Файл: data/${{ inputs.out_name }}" >> $GITHUB_STEP_SUMMARY
+          head -c 400 data/${{ inputs.out_name }} >> $GITHUB_STEP_SUMMARY || true
