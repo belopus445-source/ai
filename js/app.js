@@ -32,7 +32,7 @@ function activeCaps(){return ModelLab.CAPS.filter(c=>state.caps[c.id])}
 function updateModel(){
   const arch=$('modelArch').value, info=ModelLab.ARCH[arch];
   const params=+$('params').value;
-  $('paramsVal').textContent=params+'B'; $('epochsVal').textContent=$('epochs').value;
+  $('paramsVal').textContent=params+'B'; $('epochsVal').textContent=(+$('epochsNum').value).toLocaleString('ru-RU');
   $('lrVal').textContent=($('lr').value/100000).toExponential(0); $('batchVal').textContent=$('batch').value; $('loraVal').textContent=$('lora').value;
   const caps=activeCaps();
   const capCost=caps.reduce((s,c)=>s+c.cost,0);
@@ -48,7 +48,7 @@ function updateModel(){
 ['modelArch','params','epochs','lr','batch','lora','context','useLora','useQuant','useFlash'].forEach(id=>$(id).addEventListener('input',updateModel));
 function applyPreset(name){
   const p=ModelLab.PRESETS[name]; if(!p)return;
-  $('modelArch').value=p.arch;$('params').value=p.params;$('epochs').value=p.epochs;$('lr').value=p.lr;$('batch').value=p.batch;
+  $('modelArch').value=p.arch;$('params').value=p.params;$('epochsNum').value=p.epochs;$('epochs').value=Math.min(p.epochs,+$('epochs').max);$('lr').value=p.lr;$('batch').value=p.batch;
   ModelLab.CAPS.forEach(c=>{state.caps[c.id]=p.caps.includes(c.id)});
   capsEl.querySelectorAll('[data-cap]').forEach(cb=>{cb.checked=!!state.caps[cb.dataset.cap];document.querySelector(`[data-capval="${cb.dataset.cap}"]`).disabled=!cb.checked});
   updateModel();save();toast('Пресет применён: '+name);
@@ -61,8 +61,8 @@ function toggleTrain(){training?pauseTrain():startTrain()}
 function startTrain(){
   if(training)return; training=true;
   $('trainBtn').textContent='⏸ Пауза'; $('pauseBtn').textContent='⏸ Пауза';
-  log(`▶ Старт обучения: ${$('modelArch').value} ${$('params').value}B, эпох ${$('epochs').value}, качеств ${activeCaps().length}`);
-  const total=+$('epochs').value, lr=+$('lr').value/1000, ds=+$('dsSize').value;
+  log(`▶ Старт обучения: ${$('modelArch').value} ${$('params').value}B, эпох ${(+$('epochsNum').value).toLocaleString('ru-RU')}, качеств ${activeCaps().length}`);
+  const total=Math.max(1,Math.min(1000000,+$('epochsNum').value||1)), lr=+$('lr').value/1000, ds=+$('dsSize').value;
   // Адаптивный шаг: любое число эпох (до 2000) проходится примерно за ~110 тиков,
   // форма кривой loss зависит от прогресса, а не от абсолютного номера эпохи.
   const perTick=Math.max(1,Math.ceil(total/110));
@@ -134,7 +134,7 @@ $('dsSource').addEventListener('change',async()=>{
   realLoading=false;
 });
 $('dsRealInfo').innerHTML=realMetaLine();
-function currentConfig(){return{arch:$('modelArch').value,params:+$('params').value,context:$('context').value,epochs:+$('epochs').value,lr:+$('lr').value,batch:+$('batch').value,lora:+$('lora').value,caps:Object.keys(state.caps).filter(k=>state.caps[k]),dataset:{source:realId,type:$('dsType').value,size:+$('dsSize').value,format:$('dsFormat').value,lang:$('dsLang').value,topic:$('dsTopic').value,realRows:realRows?realRows.length:0}}}
+function currentConfig(){return{arch:$('modelArch').value,params:+$('params').value,context:$('context').value,epochs:+$('epochsNum').value,lr:+$('lr').value,batch:+$('batch').value,lora:+$('lora').value,caps:Object.keys(state.caps).filter(k=>state.caps[k]),dataset:{source:realId,type:$('dsType').value,size:+$('dsSize').value,format:$('dsFormat').value,lang:$('dsLang').value,topic:$('dsTopic').value,realRows:realRows?realRows.length:0}}}
 function genData(){
   if(realId!=='synth'){
     if(!realRows)throw new Error('real-not-loaded');
@@ -172,7 +172,29 @@ $('manualCount').textContent=state.manual.length;
 function addMsg(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;$('chatBox').appendChild(d);$('chatBox').scrollTop=1e6}
 $('chatSend').onclick=sendChat; $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 function sendChat(){const v=$('chatInput').value.trim();if(!v)return;addMsg(v,'user');$('chatInput').value='';setTimeout(()=>addMsg(Playground.botReply(v,$('chatMode').value,Object.keys(state.caps).filter(k=>state.caps[k]),realRows),'bot'),400)}
-$('clearChat').onclick=()=>$('chatBox').innerHTML='';
+$('clearChat').onclick=()=>{$('chatBox').innerHTML='';RealModel.reset()};
+$('loadRealBtn').onclick=async()=>{
+  const sel=$('realModel'), id=sel.value, dtype=sel.selectedOptions[0].dataset.dtype||'q4';
+  $('realProg').hidden=false; $('loadRealBtn').disabled=true;
+  $('realStatus').textContent='⏳ Подключаю Transformers.js и качаю веса…';
+  try{
+    const device=await RealModel.load(id,dtype,p=>{
+      if(p.status==='progress'&&p.total){$('realProg').value=Math.round(p.loaded/p.total*100);$('realStatus').textContent='⏳ '+(p.file||'weights')+': '+(p.loaded/1e6).toFixed(1)+' / '+(p.total/1e6).toFixed(1)+' МБ'}
+      else if(p.device){$('realStatus').textContent='⏳ Устройство: '+p.device}
+    });
+    $('chatEngine').value='real'; $('realProg').hidden=true;
+    $('realStatus').textContent='✅ Настоящая модель готова ('+device+'): '+id+'. Пиши в чат — движок переключён.';
+    toast('🧠 Настоящая модель включена ('+device+')'); log('🧠 Real model loaded: '+id+' @ '+device);
+  }catch(e){
+    $('realProg').hidden=true;
+    $('realStatus').textContent='⚠️ Ошибка загрузки: '+e.message+' — нужен интернет для HF CDN, либо попробуй модель поменьше.';
+    toast('Модель не загрузилась');
+  }
+  $('loadRealBtn').disabled=false;
+};
+$('chatEngine').addEventListener('change',()=>{if($('chatEngine').value==='real'&&!RealModel.isReady())toast('Сначала скачай модель кнопкой «Скачать и включить»')});
+$('epochs').addEventListener('input',()=>{$('epochsNum').value=$('epochs').value;updateModel()});
+$('epochsNum').addEventListener('input',()=>{const v=Math.max(1,Math.min(1000000,Math.round(+$('epochsNum').value||1)));$('epochsNum').value=v;$('epochs').value=Math.min(v,+$('epochs').max);updateModel()});
 addMsg('Привет! Я демо-модель NEUROFORGE 🙂 Отвечаю поиском по загруженному датапаку, считаю примеры («128*45+7») и понимаю команды роботу. Напиши что-нибудь или загрузи пак в разделе «Датапаки».','bot');
 $('ideaBtn').onclick=()=>$('ideaOut').textContent='💡 '+Playground.IDEAS[Math.floor(Math.random()*Playground.IDEAS.length)];
 const imgDz=$('imgDrop'); imgDz.onclick=()=>$('imgInput').click();
@@ -190,7 +212,7 @@ function renderReport(){
 }
 $('exportConfig').onclick=()=>{DatasetGen.download('config.json',JSON.stringify(currentConfig(),null,2),'application/json');$('configPreview').value=JSON.stringify(currentConfig(),null,2);toast('config.json скачан')};
 $('importConfigBtn').onclick=()=>$('importConfigFile').click();
-$('importConfigFile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const c=JSON.parse(t);$('modelArch').value=c.arch||'custom';$('params').value=c.params||3;$('epochs').value=c.epochs||10;$('lr').value=c.lr||20;$('batch').value=c.batch||16;ModelLab.CAPS.forEach(x=>state.caps[x.id]=(c.caps||[]).includes(x.id));capsEl.querySelectorAll('[data-cap]').forEach(cb=>cb.checked=!!state.caps[cb.dataset.cap]);updateModel();save();toast('Конфиг импортирован ✓')}catch{toast('Ошибка импорта')}})};
+$('importConfigFile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const c=JSON.parse(t);$('modelArch').value=c.arch||'custom';$('params').value=c.params||3;$('epochsNum').value=c.epochs||10;$('epochs').value=Math.min(c.epochs||10,+$('epochs').max);$('lr').value=c.lr||20;$('batch').value=c.batch||16;ModelLab.CAPS.forEach(x=>state.caps[x.id]=(c.caps||[]).includes(x.id));capsEl.querySelectorAll('[data-cap]').forEach(cb=>cb.checked=!!state.caps[cb.dataset.cap]);updateModel();save();toast('Конфиг импортирован ✓')}catch{toast('Ошибка импорта')}})};
 $('saveStateBtn').onclick=()=>{save();toast('💾 Всё сохранено')};
 $('resetAllBtn').onclick=()=>{localStorage.removeItem('neuroforge');location.reload()};
 $('downloadReport').onclick=()=>DatasetGen.download('report.md','# NEUROFORGE — отчёт\n\n```\n'+$('reportBox').textContent+'\n```');
