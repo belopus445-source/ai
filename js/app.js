@@ -63,18 +63,23 @@ function startTrain(){
   $('trainBtn').textContent='⏸ Пауза'; $('pauseBtn').textContent='⏸ Пауза';
   log(`▶ Старт обучения: ${$('modelArch').value} ${$('params').value}B, эпох ${$('epochs').value}, качеств ${activeCaps().length}`);
   const total=+$('epochs').value, lr=+$('lr').value/1000, ds=+$('dsSize').value;
+  // Адаптивный шаг: любое число эпох (до 2000) проходится примерно за ~110 тиков,
+  // форма кривой loss зависит от прогресса, а не от абсолютного номера эпохи.
+  const perTick=Math.max(1,Math.ceil(total/110));
+  const shape=2.2+lr*3+Math.min(ds/20000,.5)*2+activeCaps().length*.08;
   timer=setInterval(()=>{
-    epoch++;
-    const k=0.25+lr*2+Math.min(ds/20000,.3);
-    const loss=Math.max(.02, 2.5*Math.exp(-epoch*k/3)+(Math.random()*.06));
-    const acc=Math.min(99, 100- loss*28 + activeCaps().length*1.2);
+    const from=epoch+1;
+    epoch=Math.min(total,epoch+perTick);
+    const p=epoch/total;
+    const loss=Math.max(.02, 2.5*Math.exp(-p*shape)+(Math.random()*.06*(1-p*.6)));
+    const acc=Math.min(99.4, 100- loss*28 + activeCaps().length*1.2);
     state.loss.push(+loss.toFixed(3)); state.acc.push(+acc.toFixed(1));
-    $('stEpoch').textContent=`${epoch} / ${total}`; $('stEpochSub').textContent=epoch>=total?'завершено ✓':'идёт обучение…';
+    $('stEpoch').textContent=`${epoch} / ${total}`; $('stEpochSub').textContent=epoch>=total?'завершено ✓':`идёт обучение… (×${perTick}/тик)`;
     $('stLoss').textContent=loss.toFixed(3); $('stAcc').textContent=acc.toFixed(1)+'%';
-    $('stSpeed').textContent=Math.round(120+ds/50+activeCaps().length*10)+' /с';
+    $('stSpeed').textContent=Math.round(ds*perTick/0.9).toLocaleString('ru-RU')+' прим/с';
     const pct=Math.round(epoch/total*100); $('progressBar').style.width=pct+'%'; $('progressText').textContent=pct+'%';
-    drawChart(); log(`Эпоха ${epoch}/${total} · loss=${loss.toFixed(3)} · acc=${acc.toFixed(1)}% · batch=${$('batch').value}`);
-    if(epoch>=total){stopTrain();state.trained=true;save();log('✅ Обучение завершено! Модель готова к тестам.');toast('✅ Обучение завершено!');modal('Обучение завершено','Модель обучена. Теперь протестируй её в «Игровой площадке» или скачай датапак для дообучения.')}
+    drawChart(); log(`Эпоха ${from===epoch?epoch:from+'–'+epoch}/${total} · loss=${loss.toFixed(3)} · acc=${acc.toFixed(1)}% · batch=${$('batch').value}`);
+    if(epoch>=total){stopTrain();state.trained=true;save();log('✅ Обучение завершено! Модель готова к тестам.');toast('✅ Обучение завершено!');modal('Обучение завершено',`Модель обучена за ${total} эпох. Теперь протестируй её в «Игровой площадке» или скачай датапак для дообучения.`)}
   },900);
 }
 function pauseTrain(){training=false;clearInterval(timer);$('trainBtn').textContent='▶ Продолжить';log('⏸ Пауза')}

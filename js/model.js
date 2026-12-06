@@ -24,11 +24,11 @@ window.ModelLab = (() => {
     audio:{params:3,ctx:'8192',advice:'Audio LLM: нужны Слух + Речь, датапак Audio.'},
   };
   const PRESETS = {
-    fast:{arch:'mistral',params:1,epochs:5,lr:20,batch:32,caps:['creativity','multi']},
-    balanced:{arch:'llama',params:7,epochs:10,lr:20,batch:16,caps:['reasoning','memory','multi','safety']},
-    max:{arch:'qwen',params:13,epochs:20,lr:10,batch:8,caps:['vision','hearing','speech','memory','reasoning','creativity','emotion','planning','motion','touch','multi','safety']},
-    robot:{arch:'robot',params:3,epochs:15,lr:20,batch:16,caps:['vision','motion','touch','planning','memory']},
-    vision:{arch:'vision',params:7,epochs:12,lr:20,batch:16,caps:['vision','reasoning','creativity','multi']},
+    fast:{arch:'mistral',params:1,epochs:10,lr:20,batch:32,caps:['creativity','multi']},
+    balanced:{arch:'llama',params:7,epochs:40,lr:20,batch:16,caps:['reasoning','memory','multi','safety']},
+    max:{arch:'qwen',params:13,epochs:150,lr:10,batch:8,caps:['vision','hearing','speech','memory','reasoning','creativity','emotion','planning','motion','touch','multi','safety']},
+    robot:{arch:'robot',params:3,epochs:80,lr:20,batch:16,caps:['vision','motion','touch','planning','memory']},
+    vision:{arch:'vision',params:7,epochs:60,lr:20,batch:16,caps:['vision','reasoning','creativity','multi']},
   };
   return {CAPS,ARCH,PRESETS};
 })();

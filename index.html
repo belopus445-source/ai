@@ -142,7 +142,7 @@
             <div><label>Контекст (токены)</label><select id="context"><option>2048</option><option selected>8192</option><option>32768</option><option>131072</option></select></div>
             <div><label>Токенизатор</label><select id="tokenizer"><option>BPE</option><option>SentencePiece</option><option>WordPiece</option></select></div>
           </div>
-          <label>Эпохи: <b id="epochsVal">10</b></label><input type="range" id="epochs" min="1" max="50" value="10">
+          <label>Эпохи: <b id="epochsVal">10</b></label><input type="range" id="epochs" min="1" max="2000" step="1" value="10" title="До 2000 эпох: симуляция идёт адаптивными шагами, любое значение проходимо">
           <label>Learning Rate: <b id="lrVal">2e-4</b></label><input type="range" id="lr" min="1" max="100" value="20">
           <label>Batch size: <b id="batchVal">16</b></label><input type="range" id="batch" min="1" max="128" value="16">
           <label>LoRA Rank: <b id="loraVal">16</b></label><input type="range" id="lora" min="0" max="128" value="16">
