@@ -522,6 +522,11 @@ window.DatasetGen = (() => {
       repo: 'https://github.com/openai/grade-school-math', license: 'MIT',
       parse: t => t.trim().split('\n').map((ln, k) => { const r = JSON.parse(ln); const [th, ans] = r.answer.split('####'); return { id: 'gsm8k-' + pad(k), lang: 'en', source: 'gsm8k', question: r.question, thought: th.trim(), answer: ans.trim() }; })
     },
+    rualpaca: {
+      title: 'ru_turbo_alpaca — 15 000 инструкций на русском (Ilya Gusev, HuggingFace)', file: '/data/ru_turbo_alpaca.jsonl',
+      raw: null, repo: 'https://huggingface.co/datasets/IlyaGusev/ru_turbo_alpaca', license: 'см. карточку HF (данные на выходах gpt-3.5-turbo)',
+      parse: t => t.trim().split('\n').map((ln, k) => { const r = JSON.parse(ln); return { id: 'rualpaca-' + pad(k), lang: 'ru', source: 'ru_turbo_alpaca', instruction: r.input ? r.instruction + ' Контекст: ' + r.input : r.instruction, input: r.input || '', output: r.output }; })
+    },
     lawru: {
       title: 'Корпус решений судов РФ — 400 фрагментов (RU, формальный текст)', file: '/data/ru_law_corpus.jsonl',
       raw: null, repo: 'https://github.com/lawful-good-project/law-ru-dataset', license: 'см. репозиторий источника',
