@@ -1,0 +1,22 @@
+{
+  "name": "neuroforge",
+  "productName": "NEUROFORGE",
+  "version": "1.0.0",
+  "description": "NEUROFORGE — AI Training Lab. GUI для обучения ИИ: датапаки, качества модели, 3D-робот с RL. Без Python.",
+  "main": "desktop/launcher.js",
+  "author": "NEUROFORGE",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "app": "bun desktop/launcher.js",
+    "build:ico": "node tools/make-ico.js",
+    "build:exe": "bun build --compile --minify --target=bun-windows-x64 --outfile release/NEUROFORGE.exe desktop/launcher.js && node tools/patch-pe.js release/NEUROFORGE.exe",
+    "build:exe:win": "bun build --compile --minify --target=bun-windows-x64 --windows-icon=tools/icon.ico --windows-title=\"NEUROFORGE - AI Training Lab\" --windows-publisher=NEUROFORGE --windows-version=1.0.0.0 --windows-description=\"NEUROFORGE AI Training Lab - offline, no Python\" --windows-copyright=\"MIT License\" --outfile release/NEUROFORGE.exe desktop/launcher.js"
+  },
+  "devDependencies": {
+    "bun": "1.4.5",
+    "sharp": "^0.33.5",
+    "three": "0.160.0"
+  }
+}
