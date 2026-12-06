@@ -545,5 +545,5 @@ window.DatasetGen = (() => {
     return realCache[id];
   }
   const realInfo = id => REAL[id] || null;
-  return { generate, toFormat, download, loadReal, realInfo, REAL };
+  return { generate, toFormat, download, loadReal, realInfo, REAL, CODE };
 })();

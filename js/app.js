@@ -171,9 +171,9 @@ $('manualCount').textContent=state.manual.length;
 // --- Игровая площадка ---
 function addMsg(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;$('chatBox').appendChild(d);$('chatBox').scrollTop=1e6}
 $('chatSend').onclick=sendChat; $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
-function sendChat(){const v=$('chatInput').value.trim();if(!v)return;addMsg(v,'user');$('chatInput').value='';setTimeout(()=>addMsg(Playground.botReply(v,$('chatMode').value,Object.keys(state.caps).filter(k=>state.caps[k])),'bot'),400)}
+function sendChat(){const v=$('chatInput').value.trim();if(!v)return;addMsg(v,'user');$('chatInput').value='';setTimeout(()=>addMsg(Playground.botReply(v,$('chatMode').value,Object.keys(state.caps).filter(k=>state.caps[k]),realRows),'bot'),400)}
 $('clearChat').onclick=()=>$('chatBox').innerHTML='';
-addMsg('Привет! Я модель NEUROFORGE. Напиши что-нибудь 🙂','bot');
+addMsg('Привет! Я демо-модель NEUROFORGE 🙂 Отвечаю поиском по загруженному датапаку, считаю примеры («128*45+7») и понимаю команды роботу. Напиши что-нибудь или загрузи пак в разделе «Датапаки».','bot');
 $('ideaBtn').onclick=()=>$('ideaOut').textContent='💡 '+Playground.IDEAS[Math.floor(Math.random()*Playground.IDEAS.length)];
 const imgDz=$('imgDrop'); imgDz.onclick=()=>$('imgInput').click();
 imgDz.ondragover=e=>{e.preventDefault();imgDz.classList.add('over')}; imgDz.ondragleave=()=>imgDz.classList.remove('over');
